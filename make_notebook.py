@@ -151,11 +151,11 @@ plot_spectrum(ckpt, colors=shades, title=f"{CKPT_MODEL.split('/')[-1]} during pr
 
 md(r"""
 ## 5. Acquisition curves (Fig. 1b)
-The paper tracks each level separately through pre-training. It scores the tree with Pythia-1.4B at ten checkpoints, from step 0 to step 143,000, and divides each level's $\sigma_L$ by its own final value. Each level then traces an S-shaped curve from about 0% to 100%. The **acquisition time** $\tau_{50}$ is the step at which a level first reaches 50% of its final value, interpolated linearly in log(step) between the two checkpoints around it.
+The paper tracks each level separately through pre-training. It scores the tree with Pythia at ten checkpoints, from step 0 to step 143,000, and divides each level's $\sigma_L$ by its own final value. Each level then traces an S-shaped curve from about 0% to 100%. The **acquisition time** $\tau_{50}$ is the step at which a level first reaches 50% of its final value, interpolated linearly in log(step) between the two checkpoints around it (triangles on the dashed line).
 
-The plots show four levels: 1 (blocks of about 1,200 bytes), 3 (about 120 bytes), 6 (about 10 bytes) and 12 (single tokens). Small chunks reach 50% first, and large chunks last. This text follows the same order as the paper's 99-text corpus. One text is noisier than the corpus median, especially for the few largest chunks.
+The plot shows four levels: 1 (blocks of about 1,200 bytes), 3 (about 120 bytes), 6 (about 10 bytes) and 12 (single tokens). Small chunks reach 50% first, and large chunks last.
 
-This downloads ten 2.9 GB checkpoints, one at a time, and deletes each after scoring. Expect 10–20 minutes on Colab. Choose `pythia-410m-deduped` for a faster run (about 0.9 GB per checkpoint); then the comparison with the paper's numbers no longer applies.
+This downloads ten checkpoints, one at a time, and deletes each after scoring: about 2.9 GB each for Pythia-1.4B (10–20 minutes on Colab), or 0.9 GB each for Pythia-410M.
 """)
 
 code(r"""
@@ -177,37 +177,14 @@ code(r"""
 import matplotlib.pyplot as plt
 acq = percent_of_final(by_step)
 sizes = {r["L"]: r["mean_block_bytes"] for r in by_step[ACQ_STEPS[-1]]}
-
-# the paper's narrative-corpus curves (median over 99 texts, Pythia-1.4B)
-paper_acq, paper_size = {}, {}
-for r in csv.DictReader(open("data/paper_narrative_acquisition.csv")):
-    L = int(r["level"])
-    paper_acq.setdefault(L, {})[int(r["step"])] = float(r["percent_of_final"])
-    paper_size[L] = float(r["pooled_mean_block_bytes"])
-
 SHOW = [1, 3, 6, 12]     # levels to draw; any of 1..12
-fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.2), sharey=True)
-plot_acquisition(acq, sizes, ax=a1, title=f"this text, {ACQ_MODEL.split('/')[-1]}", colorbar=False, levels=SHOW)
-plot_acquisition(paper_acq, paper_size, ax=a2, title="paper: narrative corpus (99 texts)", levels=SHOW)
+plot_acquisition(acq, sizes, title=ACQ_MODEL.split("/")[-1], levels=SHOW)
 plt.show()
 
-print(" L   chunk size (B)   tau50, this text   tau50, paper corpus")
+print(" L   chunk size (B)   tau50 (step)")
 for L in SHOW:
-    t, p = tau50(acq[L]), tau50(paper_acq[L])
-    print(f"{L:>2}   {sizes[L]:>14.1f}   {t if t is None else round(t):>16}   {round(p):>19}")
-""")
-
-code(r"""
-#@title Check against the paper's stored checkpoint scores for this tree
-paper_ck = {}
-for r in csv.DictReader(open("data/narr_17_paper_checkpoint_scores.csv")):
-    paper_ck.setdefault(int(r["step"]), {})[int(r["level"])] = float(r["total_surprisal_nats"])
-if "pythia-1.4b-deduped" in ACQ_MODEL:
-    worst = max(abs(by_step[s][L]["sigma"] - (paper_ck[s][L] - paper_ck[s][0]) / B)
-                for s in ACQ_STEPS for L in range(1, D + 1))
-    print(f"largest |sigma difference| from the paper over 10 checkpoints x 12 levels: {worst:.1e} nats/byte")
-else:
-    print("(the paper's checkpoint scores are for pythia-1.4b-deduped)")
+    t = tau50(acq[L])
+    print(f"{L:>2}   {sizes[L]:>14.1f}   {t if t is None else round(t):>12}")
 """)
 
 md(r"""

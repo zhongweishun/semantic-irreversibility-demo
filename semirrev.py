@@ -251,7 +251,9 @@ def plot_acquisition(curves: Dict[int, Dict[int, float]], sizes: Dict[int, float
     ax.plot([t for t, _ in taus], [50] * len(taus), color="0.25", lw=.8, zorder=4)
     ax.scatter([t for t, _ in taus], [50] * len(taus), s=30, marker=">", zorder=5,
                c=[cmap(norm(sizes[L])) for _, L in taus], edgecolors="black", linewidths=.5)
-    ax.set_xscale("log"); ax.set_xlim(6, 2e5); ax.set_ylim(-10, 115)
+    ys = [v for ser in curves.values() for s, v in ser.items() if s >= 6]
+    ax.set_xscale("log"); ax.set_xlim(6, 2e5)
+    ax.set_ylim(min(-10, min(ys) - 5), max(115, max(ys) + 8))
     ax.set_xlabel("training step")
     ax.set_ylabel(r"irreversibility $\sigma_L$ (% of final)")
     ax.set_title(title)

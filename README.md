@@ -31,8 +31,6 @@ plot_spectrum({"narr_17": rows}, fit="narr_17")
 | `data/narr_17.json` | one narrative (NarrativeQA plot summary, 4,850 bytes) with its 12-level token tree from the paper's LLM chunker (DeepSeek-V4-Flash, K = 4) |
 | `data/narr_17_paper_scores.csv` | the paper's Pythia-1.4B total surprisals for this tree at every level |
 | `data/paper_narrative_mean.csv` | the paper's narrative-corpus mean spectrum (99 texts), drawn as the reference curve |
-| `data/narr_17_paper_checkpoint_scores.csv` | the paper's Pythia-1.4B total surprisals for this tree at ten pre-training checkpoints |
-| `data/paper_narrative_acquisition.csv` | the paper's narrative-corpus acquisition curves (median over 99 texts), shown beside this text's |
 | `make_notebook.py` | regenerates `demo.ipynb` from `semirrev.py` and `data/` |
 
 ## Reproduction check
@@ -41,7 +39,7 @@ With `EleutherAI/pythia-1.4b-deduped` in float32 on an H200, every $\sigma_L$ ma
 ## During pre-training
 <img src="figures/spectrum_checkpoints.png" width="420" align="right">
 
-The notebook's last section scores the same tree with Pythia-410M at four checkpoints. The spectrum rises with training, and small chunks acquire their arrow first. At step 128, reversed words and phrases are already penalized, but σ for the largest chunks is still at or below zero. The table gives σ_L in nats/byte:
+Section 4 of the notebook scores the same tree with Pythia-410M at four checkpoints. The spectrum rises with training, and small chunks acquire their arrow first. At step 128, reversed words and phrases are already penalized, but σ for the largest chunks is still at or below zero. The table gives σ_L in nats/byte:
 
 | chunk size | step 128 | step 512 | step 2,000 | step 143,000 |
 |---|---|---|---|---|
@@ -54,18 +52,20 @@ The notebook's last section scores the same tree with Pythia-410M at four checkp
 <br clear="right">
 
 ## Acquisition curves (Fig. 1b)
-<img src="figures/acquisition_pythia14b.png" width="100%">
+<img src="figures/acquisition_pythia14b.png" width="420" align="right">
 
-Section 5 follows the paper's Fig. 1b. It scores the tree with Pythia-1.4B at ten checkpoints (steps 0, 2, 8, 32, 128, 512, 2,000, 8,000, 32,000 and 143,000). Each level's $\sigma_L$ is divided by its own final value, which turns every level into an S-shaped curve. The acquisition time $\tau_{50}$ is the first step at which a level reaches 50% of its final value, interpolated linearly in log(step) between neighbouring checkpoints. The figure shows four levels, from paragraph-sized blocks (level 1) down to single tokens (level 12). The left panel is this text and the right panel the paper's narrative corpus. In both, smaller chunks reach 50% earlier:
+Section 5 follows the paper's Fig. 1b. It scores the tree with Pythia-1.4B at ten checkpoints (steps 0, 2, 8, 32, 128, 512, 2,000, 8,000, 32,000 and 143,000). Each level's $\sigma_L$ is divided by its own final value, which turns every level into an S-shaped curve. The acquisition time $\tau_{50}$ is the first step at which a level reaches 50% of its final value, interpolated linearly in log(step) between neighbouring checkpoints. The figure shows four levels, from paragraph-sized blocks (level 1) down to single tokens (level 12). Smaller chunks reach 50% earlier:
 
-| level | chunk size | $\tau_{50}$, this text | $\tau_{50}$, paper corpus |
-|---|---|---|---|
-| 1 | 1,212 B | 5,058 | 2,623 |
-| 3 | 124 B | 1,450 | 1,476 |
-| 6 | 10 B | 525 | 404 |
-| 12 | 4.6 B (single tokens) | 230 | 181 |
+| level | chunk size | $\tau_{50}$ (step) |
+|---|---|---|
+| 1 | 1,212 B | 5,058 |
+| 3 | 124 B | 1,450 |
+| 6 | 10 B | 525 |
+| 12 | 4.6 B (single tokens) | 230 |
 
-The notebook checks every value against the paper's stored checkpoint scores for this tree. On Apollo (H200, float32), the largest difference over 10 checkpoints and 12 levels was $3\times10^{-6}$ nats/byte. The ten checkpoints total 29 GB. On Colab, the notebook deletes each one after scoring it.
+The ten Pythia-1.4B checkpoints total 29 GB. On Colab, the notebook deletes each one after scoring it. Pythia-410M (0.9 GB per checkpoint) is a faster option.
+
+<br clear="right">
 
 ## Data source
 The example text is a plot summary from [NarrativeQA](https://github.com/google-deepmind/narrativeqa) (Kočiský et al., 2018). Its summaries are taken from Wikipedia, which is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
