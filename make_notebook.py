@@ -123,20 +123,24 @@ if "pythia-1.4b-deduped" not in MODEL:
 
 md(r"""
 ## 4. Watching the arrow appear during pre-training
-Pythia publishes checkpoints from throughout pre-training. Here we score the same tree with **Pythia-410M** at four of them: steps 128, 512, 2,000 and 143,000 (the final model). The whole spectrum rises with training, and the model picks up the arrow of small chunks first. At step 128 it already penalizes reversed words and phrases. Its σ for the largest chunks is still zero or negative, so those points are missing from the log-scale plot. At step 512, the largest chunks sit just above zero (0.0004–0.002), which is why that curve dips. Order between paragraph-sized chunks emerges only later.
+Pythia publishes checkpoints from throughout pre-training. Here we score the same tree with **Pythia-1.4B** at four of them: steps 128, 512, 2,000 and 143,000 (the final model). The whole spectrum rises with training, and the model picks up the arrow of small chunks first. At step 128 it already penalizes reversed words and phrases. Its σ for the two largest chunk sizes is still slightly negative, so those points are missing from the log-scale plot. At step 512, those two sizes sit just above zero (about 0.004–0.005 nats/byte), which is why that curve dips at 323 bytes. Order between paragraph-sized chunks emerges only later.
 
-This downloads three ~0.9 GB checkpoints and takes a few minutes.
+This downloads three ~2.9 GB checkpoints, one at a time, and deletes each after scoring. Expect a few minutes on Colab.
 """)
 
 code(r"""
-import gc, torch, matplotlib
-CKPT_MODEL = "EleutherAI/pythia-410m-deduped"
+import gc, shutil, tempfile, torch, matplotlib
+CKPT_MODEL = "EleutherAI/pythia-1.4b-deduped"
 STEPS = [128, 512, 2000, 143000]
 ckpt = {}
 for step in STEPS:
-    sc = Scorer(CKPT_MODEL, revision=f"step{step}")
+    if step == 143000 and "pythia-1.4b-deduped" in MODEL:
+        ckpt[f"step {step:,}"] = rows          # the final model, already scored in section 3
+        continue
+    cache = tempfile.mkdtemp()
+    sc = Scorer(CKPT_MODEL, revision=f"step{step}", cache_dir=cache)
     ckpt[f"step {step:,}"] = spectrum(tree, sc, verbose=False)
-    del sc; gc.collect()
+    del sc; gc.collect(); shutil.rmtree(cache, ignore_errors=True)
     if torch.cuda.is_available(): torch.cuda.empty_cache()
 
 print("sigma_L (nats/byte) by chunk size")
@@ -159,7 +163,6 @@ This downloads ten Pythia-1.4B checkpoints (about 2.9 GB each), one at a time, a
 """)
 
 code(r"""
-import shutil, tempfile
 ACQ_MODEL = "EleutherAI/pythia-1.4b-deduped"
 ACQ_STEPS = [0, 2, 8, 32, 128, 512, 2000, 8000, 32000, 143000]
 by_step = {}

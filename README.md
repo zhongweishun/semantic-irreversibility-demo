@@ -26,7 +26,7 @@ plot_spectrum({"narr_17": rows}, fit="narr_17")
 ## What's here
 | file | what |
 |---|---|
-| `demo.ipynb` | Colab notebook in five parts: (1) the tree and its block reversals, (2) load a model, (3) the spectrum and power-law fit, checked against the paper's numbers, (4) the same tree under Pythia-410M at four pre-training checkpoints, (5) acquisition curves and acquisition times $\tau_{50}$ across ten Pythia-1.4B checkpoints (Fig. 1b) |
+| `demo.ipynb` | Colab notebook in five parts: (1) the tree and its block reversals, (2) load a model, (3) the spectrum and power-law fit, checked against the paper's numbers, (4) the same tree under Pythia-1.4B at four pre-training checkpoints, (5) acquisition curves and acquisition times $\tau_{50}$ across ten Pythia-1.4B checkpoints (Fig. 1b) |
 | `semirrev.py` | about 200 lines: frontier reversal on span trees, a Hugging Face scorer that follows the paper's Pythia protocol, the fit and the plot |
 | `data/narr_17.json` | one narrative (NarrativeQA plot summary, 4,850 bytes) with its 12-level token tree from the paper's LLM chunker (DeepSeek-V4-Flash, K = 4) |
 | `data/narr_17_paper_scores.csv` | the paper's Pythia-1.4B total surprisals for this tree at every level |
@@ -39,15 +39,15 @@ With `EleutherAI/pythia-1.4b-deduped` in float32 on an H200, every $\sigma_L$ ma
 ## During pre-training
 <img src="figures/spectrum_checkpoints.png" width="420" align="right">
 
-Section 4 of the notebook scores the same tree with Pythia-410M at four checkpoints. The spectrum rises with training, and small chunks acquire their arrow first. At step 128, reversed words and phrases are already penalized, but σ for the largest chunks is still at or below zero. The table gives σ_L in nats/byte:
+Section 4 of the notebook scores the same tree with Pythia-1.4B at four checkpoints. The spectrum rises with training, and small chunks acquire their arrow first. At step 128, reversed words and phrases are already penalized, but σ for the two largest chunk sizes is still slightly below zero. The table gives σ_L in nats/byte:
 
 | chunk size | step 128 | step 512 | step 2,000 | step 143,000 |
 |---|---|---|---|---|
-| 1,212 B | −0.002 | 0.002 | 0.009 | 0.016 |
-| 124 B | 0.004 | 0.016 | 0.050 | 0.065 |
-| 47 B | 0.028 | 0.069 | 0.126 | 0.177 |
-| 10 B | 0.091 | 0.259 | 0.450 | 0.561 |
-| 5 B | 0.180 | 0.553 | 0.719 | 0.817 |
+| 1,212 B | −0.002 | 0.005 | 0.008 | 0.026 |
+| 124 B | 0.006 | 0.023 | 0.049 | 0.086 |
+| 47 B | 0.034 | 0.082 | 0.130 | 0.196 |
+| 10 B | 0.109 | 0.300 | 0.472 | 0.606 |
+| 5 B | 0.216 | 0.596 | 0.705 | 0.859 |
 
 <br clear="right">
 
