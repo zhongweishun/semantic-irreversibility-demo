@@ -1,0 +1,47 @@
+# Semantic irreversibility: the power-law spectrum on one text
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/zhongweishun/semantic-irreversibility-demo/blob/main/demo.ipynb)
+
+<img src="figures/spectrum_pythia14b.png" width="420" align="right">
+
+This is a minimal companion to *Seeing the arrow of time in natural language* by Junang Li and Weishun Zhong. It recomputes the power-law irreversibility spectrum (Fig. 1a) for one narrative text and its LLM-built semantic tree, using a Hugging Face language model.
+
+$$\sigma_L(y) = \frac{1}{B(y)}\log\frac{P_\theta(y\mid h)}{P_\theta(R_L\,y\mid h)}\qquad\text{(nats per byte)}$$
+
+Here $R_L$ reverses the order of the level-$L$ blocks of the tree and leaves each block's interior intact. Plotted against mean block size, $\sigma_L \propto \text{size}^{-0.8}$ between 10 and 1000 bytes.
+
+## Run it
+- **In the browser:** click the badge, then choose *Runtime → Run all*. Use a T4 GPU, which is free. The notebook embeds the library code and the example tree, so you don't need to clone anything.
+- **Locally:** `pip install torch transformers matplotlib`, then:
+
+```python
+from semirrev import load_tree, Scorer, spectrum, fit_power_law, plot_spectrum
+
+tree = load_tree("data/narr_17.json")
+rows = spectrum(tree, Scorer("EleutherAI/pythia-1.4b-deduped"))
+print(fit_power_law(rows))            # slope ≈ -0.80
+plot_spectrum({"narr_17": rows}, fit="narr_17")
+```
+
+## What's here
+| file | what |
+|---|---|
+| `demo.ipynb` | Colab notebook in four parts: (1) the tree and its block reversals, (2) load a model, (3) the spectrum and power-law fit, checked against the paper's numbers, (4) the same tree under Pythia models from 70M to 1.4B |
+| `semirrev.py` | about 200 lines: frontier reversal on span trees, a Hugging Face scorer that follows the paper's Pythia protocol, the fit and the plot |
+| `data/narr_17.json` | one narrative (NarrativeQA plot summary, 4,850 bytes) with its 12-level token tree from the paper's LLM chunker (DeepSeek-V4-Flash, K = 4) |
+| `data/narr_17_paper_scores.csv` | the paper's Pythia-1.4B total surprisals for this tree at every level |
+| `data/paper_narrative_mean.csv` | the paper's narrative-corpus mean spectrum (99 texts), drawn as the reference curve |
+| `make_notebook.py` | regenerates `demo.ipynb` from `semirrev.py` and `data/` |
+
+## Reproduction check
+With `EleutherAI/pythia-1.4b-deduped` in float32 on an H200, every $\sigma_L$ matches the paper's stored value to within $3\times10^{-6}$ nats/byte. The fitted exponent is −0.80.
+
+| model | exponent (10–1000 B) |
+|---|---|
+| pythia-70m-deduped | −1.11 |
+| pythia-160m-deduped | −0.95 |
+| pythia-410m-deduped | −0.87 |
+| pythia-1.4b-deduped | −0.80 |
+
+## Data source
+The example text is a plot summary from [NarrativeQA](https://github.com/google-deepmind/narrativeqa) (Kočiský et al., 2018). Its summaries are taken from Wikipedia, which is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

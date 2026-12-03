@@ -1,0 +1,161 @@
+"""Build demo.ipynb from semirrev.py and data/.  Run:  python make_notebook.py
+
+The library code and the example data are embedded in the notebook, so it runs
+on Colab (or anywhere) without cloning the repository."""
+import base64
+import gzip
+import json
+from pathlib import Path
+
+HERE = Path(__file__).parent
+LIB = (HERE / "semirrev.py").read_text(encoding="utf-8")
+DATA = {p.name: base64.b64encode(gzip.compress(p.read_bytes(), mtime=0)).decode()
+        for p in sorted((HERE / "data").iterdir()) if p.is_file()}
+
+cells = []
+
+
+def md(s):
+    cells.append({"cell_type": "markdown", "metadata": {}, "source": s.strip("\n")})
+
+
+def code(s, hide=False):
+    cells.append({"cell_type": "code", "metadata": {"cellView": "form"} if hide else {},
+                  "execution_count": None, "outputs": [], "source": s.strip("\n")})
+
+
+md(r"""
+# The power-law irreversibility spectrum, on one text
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/zhongweishun/semantic-irreversibility-demo/blob/main/demo.ipynb)
+
+Companion to *Seeing the arrow of time in natural language* (Junang Li and Weishun Zhong). Code: [github.com/zhongweishun/semantic-irreversibility-demo](https://github.com/zhongweishun/semantic-irreversibility-demo).
+
+The text in this notebook is a narrative from the paper's corpus. It comes with a **semantic tree**: an LLM recursively cut the text into at most $K=4$ coherent chunks, then cut each chunk again, down to single tokens. Level $L$ of the tree splits the text into blocks. The frontier reversal $R_L$ puts those blocks in reverse order and leaves each block's inside intact. The **semantic irreversibility** at that level is
+
+$$\sigma_L(y) \;=\; \frac{1}{B(y)}\,\log\frac{P_\theta(y\mid h)}{P_\theta(R_L\,y\mid h)}\qquad\text{(nats per byte)}$$
+
+Here $P_\theta$ is a language model, $h$ = *"The following is a text:"*, and $B$ is the text's length in bytes.
+
+Plotting $\sigma_L$ against the mean chunk size at each level gives a power law: $\sigma \propto \text{size}^{-0.8}$ between about 10 and 1000 bytes. This is Fig. 1a of the paper. The notebook recomputes it from scratch with Pythia-1.4B.
+
+**Run:** *Runtime → Run all*. On the free T4 GPU, sections 1–3 take a few minutes, mostly downloading the 1.4B model.
+""")
+
+code("#@title Library code (same as `semirrev.py`; double-click to view)\n" + LIB + "\nprint('library ready')",
+     hide=True)
+
+code("#@title Example data: one narrative semantic tree + the paper's numbers\n"
+     "import base64, gzip, os\n"
+     f"_DATA = {json.dumps(DATA, indent=0)}\n"
+     "os.makedirs('data', exist_ok=True)\n"
+     "for _name, _b64 in _DATA.items():\n"
+     "    with open(os.path.join('data', _name), 'wb') as _fh:\n"
+     "        _fh.write(gzip.decompress(base64.b64decode(_b64)))\n"
+     "print('wrote', ', '.join(sorted(_DATA)), 'to data/')", hide=True)
+
+md(r"""
+## 1. The text and its tree
+The text is a ~4,800-byte plot summary from NarrativeQA. Its tree is 12 levels deep. Level 1 has a few large blocks. Each deeper level splits them further, until level 12 is single tokens. Below is what the blocks and the reversed text look like at a few levels.
+""")
+
+code(r"""
+tree = load_tree("data/narr_17.json")
+D = max_depth(tree["span_tree"])
+print(f"{len(tree['original_text'].encode())} bytes, {len(tree['tokens'])} chunker tokens, tree depth {D}\n")
+assert level_text(tree, 0) == tree["original_text"]      # L = 0 reconstructs the text exactly
+for L in (1, 2, 4):
+    show_level(tree, L, width=700)
+""")
+
+code(r"""
+#@markdown Look at any level (1 = largest blocks, 12 = single tokens):
+LEVEL = 6  #@param {type:"slider", min:1, max:12, step:1}
+show_level(tree, LEVEL, width=700)
+""")
+
+md(r"""
+## 2. Load a model
+The paper uses Pythia-1.4B (deduped, final checkpoint). It needs about 6 GB of memory, which fits on the free T4 GPU. Smaller models also work. Choose one from the list or type any Hugging Face causal LM.
+""")
+
+code(r"""
+MODEL = "EleutherAI/pythia-1.4b-deduped"  #@param ["EleutherAI/pythia-1.4b-deduped", "EleutherAI/pythia-410m-deduped", "EleutherAI/pythia-160m-deduped", "EleutherAI/pythia-2.8b-deduped", "gpt2-medium"] {allow-input: true}
+scorer = Scorer(MODEL)
+print("loaded", scorer.name, "on", scorer.device, "| context", scorer.context)
+""")
+
+md(r"""
+## 3. The spectrum
+We score the original text and its reversal at each of the 12 levels. That takes 13 forward passes.
+""")
+
+code(r"""
+rows = spectrum(tree, scorer)
+""")
+
+code(r"""
+import csv
+ref = [dict(mean_block_bytes=float(r["pooled_mean_block_bytes"]), sigma=float(r["sigma_mean_nats_per_byte"]))
+       for r in csv.DictReader(open("data/paper_narrative_mean.csv"))]
+slope, _ = fit_power_law(rows)
+print(f"power-law exponent over 10–1000 bytes: {slope:.2f}   (paper, Fig. 1a: about -0.8)")
+plot_spectrum({f"this text, {scorer.name}": rows}, fit=f"this text, {scorer.name}", reference=ref,
+              title="Irreversibility spectrum");
+""")
+
+md(r"""
+Reversing large blocks costs little, and reversing small blocks costs a lot. In between, $\sigma_L$ follows a straight line on log–log axes. At the token end it saturates around 0.8 nats/byte: once the blocks are single tokens, nothing finer remains to reverse. The grey band is the paper's mean over all 99 narrative texts. This one text follows it closely.
+
+**Check against the paper.** If you picked Pythia-1.4B, the numbers below should match the paper's stored scores for this tree to about $10^{-4}$. GPU arithmetic causes tiny differences.
+""")
+
+code(r"""
+paper = {int(r["level"]): float(r["total_surprisal_nats"]) for r in csv.DictReader(open("data/narr_17_paper_scores.csv"))}
+B = len(tree["original_text"].encode())
+print(" L   sigma (this run)   sigma (paper)    diff")
+for r in rows[1:]:
+    p = (paper[r["L"]] - paper[0]) / B
+    print(f"{r['L']:>2}   {r['sigma']:>14.5f}   {p:>13.5f}   {r['sigma'] - p:+.1e}")
+if "pythia-1.4b-deduped" not in MODEL:
+    print("\n(the paper's numbers are for pythia-1.4b-deduped; other models will differ)")
+""")
+
+md(r"""
+## 4. Bigger models, stronger arrow
+Score the same tree with Pythia models from 70M to 1.4B parameters. Larger models find the reversed text less likely at every chunk size. The gain is largest for big chunks, so the power law flattens as models grow: on this text the exponent goes from about −1.1 at 70M to −0.8 at 1.4B. This takes a few minutes, since each model is downloaded once.
+""")
+
+code(r"""
+import gc, torch
+SIZES = ["EleutherAI/pythia-70m-deduped", "EleutherAI/pythia-160m-deduped",
+         "EleutherAI/pythia-410m-deduped", "EleutherAI/pythia-1.4b-deduped"]
+curves = {}
+for name in SIZES:
+    if name == MODEL:
+        curves[scorer.name] = rows
+        continue
+    sc = Scorer(name)
+    curves[sc.name] = spectrum(tree, sc, verbose=False)
+    del sc; gc.collect()
+    if torch.cuda.is_available(): torch.cuda.empty_cache()
+for k, v in curves.items():
+    print(f"{k:<26} exponent {fit_power_law(v)[0]:+.2f}")
+plot_spectrum(curves, title="Same tree, four model sizes");
+""")
+
+md(r"""
+## Notes
+- **Trees.** The paper's trees come from an LLM chunker (DeepSeek-V4-Flash, $K=4$), applied recursively down to single tokens. Chunker tokens carry their own whitespace, so blocks are joined directly, and level 0 reproduces the original text exactly.
+- **Scoring.** The prefix and the text are tokenized together, and only text tokens are scored. Texts longer than the model's context window are scored in overlapping windows, as in the paper.
+- **Block size.** The x-axis is the mean UTF-8 byte length of the blocks at a level. The paper's corpus curve averages block sizes over all 99 texts.
+- **One text vs. a corpus.** The paper averages over 99 narratives (and 12 corpora in total). A single long text already shows the power law. The exponent varies a little from text to text, roughly −0.7 to −0.9 for narratives.
+""")
+
+nb = {"cells": cells,
+      "metadata": {"accelerator": "GPU", "colab": {"provenance": [], "gpuType": "T4"},
+                   "kernelspec": {"display_name": "Python 3", "name": "python3"},
+                   "language_info": {"name": "python"}},
+      "nbformat": 4, "nbformat_minor": 0}
+(HERE / "demo.ipynb").write_text(json.dumps(nb, indent=1, ensure_ascii=False), encoding="utf-8")
+print(f"wrote demo.ipynb ({len(cells)} cells, {(HERE / 'demo.ipynb').stat().st_size // 1024} KB)")
