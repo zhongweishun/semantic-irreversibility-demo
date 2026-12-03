@@ -150,6 +150,66 @@ plot_spectrum(ckpt, colors=shades, title=f"{CKPT_MODEL.split('/')[-1]} during pr
 """)
 
 md(r"""
+## 5. Acquisition curves (Fig. 1b)
+The paper tracks each level separately through pre-training. It scores the tree with Pythia-1.4B at ten checkpoints, from step 0 to step 143,000, and divides each level's $\sigma_L$ by its own final value. Each level then traces an S-shaped curve from about 0% to 100%. The **acquisition time** $\tau_{50}$ is the step at which a level first reaches 50% of its final value, interpolated linearly in log(step) between the two checkpoints around it.
+
+Small chunks reach 50% first, and large chunks last. This text follows the same order as the paper's 99-text corpus. One text is noisier than the corpus median, especially for the few largest chunks.
+
+This downloads ten 2.9 GB checkpoints, one at a time, and deletes each after scoring. Expect 10–20 minutes on Colab. Choose `pythia-410m-deduped` for a faster run (about 0.9 GB per checkpoint); then the comparison with the paper's numbers no longer applies.
+""")
+
+code(r"""
+import shutil, tempfile
+ACQ_MODEL = "EleutherAI/pythia-1.4b-deduped"  #@param ["EleutherAI/pythia-1.4b-deduped", "EleutherAI/pythia-410m-deduped"]
+ACQ_STEPS = [0, 2, 8, 32, 128, 512, 2000, 8000, 32000, 143000]
+by_step = {}
+for step in ACQ_STEPS:
+    cache = tempfile.mkdtemp()
+    sc = Scorer(ACQ_MODEL, revision=f"step{step}", cache_dir=cache)
+    by_step[step] = spectrum(tree, sc, verbose=False)
+    del sc; gc.collect(); shutil.rmtree(cache, ignore_errors=True)
+    if torch.cuda.is_available(): torch.cuda.empty_cache()
+    print(f"step {step:>6,}: sigma_L at L = 1, 6, 12 = "
+          + ", ".join(f"{by_step[step][L]['sigma']:.4f}" for L in (1, 6, 12)))
+""")
+
+code(r"""
+import matplotlib.pyplot as plt
+acq = percent_of_final(by_step)
+sizes = {r["L"]: r["mean_block_bytes"] for r in by_step[ACQ_STEPS[-1]]}
+
+# the paper's narrative-corpus curves (median over 99 texts, Pythia-1.4B)
+paper_acq, paper_size = {}, {}
+for r in csv.DictReader(open("data/paper_narrative_acquisition.csv")):
+    L = int(r["level"])
+    paper_acq.setdefault(L, {})[int(r["step"])] = float(r["percent_of_final"])
+    paper_size[L] = float(r["pooled_mean_block_bytes"])
+
+fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.2), sharey=True)
+plot_acquisition(acq, sizes, ax=a1, title=f"this text, {ACQ_MODEL.split('/')[-1]}", colorbar=False)
+plot_acquisition(paper_acq, paper_size, ax=a2, title="paper: narrative corpus (99 texts)")
+plt.show()
+
+print(" L   chunk size (B)   tau50, this text   tau50, paper corpus")
+for L in acq:
+    t, p = tau50(acq[L]), tau50(paper_acq[L])
+    print(f"{L:>2}   {sizes[L]:>14.1f}   {t if t is None else round(t):>16}   {round(p):>19}")
+""")
+
+code(r"""
+#@title Check against the paper's stored checkpoint scores for this tree
+paper_ck = {}
+for r in csv.DictReader(open("data/narr_17_paper_checkpoint_scores.csv")):
+    paper_ck.setdefault(int(r["step"]), {})[int(r["level"])] = float(r["total_surprisal_nats"])
+if "pythia-1.4b-deduped" in ACQ_MODEL:
+    worst = max(abs(by_step[s][L]["sigma"] - (paper_ck[s][L] - paper_ck[s][0]) / B)
+                for s in ACQ_STEPS for L in range(1, D + 1))
+    print(f"largest |sigma difference| from the paper over 10 checkpoints x 12 levels: {worst:.1e} nats/byte")
+else:
+    print("(the paper's checkpoint scores are for pythia-1.4b-deduped)")
+""")
+
+md(r"""
 ## Notes
 - **Trees.** The paper's trees come from an LLM chunker (DeepSeek-V4-Flash, $K=4$), applied recursively down to single tokens. Chunker tokens carry their own whitespace, so blocks are joined directly, and level 0 reproduces the original text exactly.
 - **Scoring.** The prefix and the text are tokenized together, and only text tokens are scored. Texts longer than the model's context window are scored in overlapping windows, as in the paper.

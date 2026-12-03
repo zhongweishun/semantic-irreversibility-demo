@@ -95,15 +95,17 @@ class Scorer:
 
     def __init__(self, model_name: str = "EleutherAI/pythia-1.4b-deduped",
                  revision: Optional[str] = None, device: Optional[str] = None,
-                 dtype=None, context: Optional[int] = None, stride: int = 512):
+                 dtype=None, context: Optional[int] = None, stride: int = 512,
+                 cache_dir: Optional[str] = None):
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         self.torch = torch
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self.tok = AutoTokenizer.from_pretrained(model_name, revision=revision, use_fast=True)
+        self.tok = AutoTokenizer.from_pretrained(model_name, revision=revision, use_fast=True,
+                                                 cache_dir=cache_dir)
         self.model = AutoModelForCausalLM.from_pretrained(
-            model_name, revision=revision, torch_dtype=dtype or torch.float32,
+            model_name, revision=revision, torch_dtype=dtype or torch.float32, cache_dir=cache_dir,
         ).to(self.device).eval()
         self.name = model_name.split("/")[-1] + (f"@{revision}" if revision else "")
         n_ctx = getattr(self.model.config, "max_position_embeddings", 2048)
@@ -192,4 +194,65 @@ def plot_spectrum(curves: Dict[str, List[Dict]], fit: Optional[str] = None, ax=N
     ax.set_title(title)
     ax.legend(frameon=False, fontsize=8)
     ax.grid(alpha=.25, which="both")
+    return ax
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Acquisition during pre-training (Fig. 1b)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def percent_of_final(by_step: Dict[int, List[Dict]]) -> Dict[int, Dict[int, float]]:
+    """{step: spectrum rows} -> {level: {step: 100 * sigma_L(step) / sigma_L(final step)}}.
+    Each level is normalized by its own value at the last step; no baseline is subtracted."""
+    steps = sorted(by_step)
+    final = {r["L"]: r["sigma"] for r in by_step[steps[-1]]}
+    return {L: {s: 100 * by_step[s][L]["sigma"] / final[L] for s in steps}
+            for L in sorted(final) if L > 0}
+
+
+def tau50(series: Dict[int, float]) -> Optional[float]:
+    """Acquisition time: the first upward crossing of 50% of final, interpolated linearly in
+    log10(step) between the two checkpoints around it (as in the paper). None if the crossing
+    falls before the first nonzero step."""
+    import math
+    steps = sorted(series)
+    j = next((i for i, s in enumerate(steps) if series[s] >= 50), None)
+    if j is None:
+        return None
+    if j == 0 or steps[j - 1] <= 0:
+        return None
+    lo, hi = steps[j - 1], steps[j]
+    f = (50 - series[lo]) / (series[hi] - series[lo])
+    return 10 ** (math.log10(lo) + f * (math.log10(hi) - math.log10(lo)))
+
+
+def plot_acquisition(curves: Dict[int, Dict[int, float]], sizes: Dict[int, float], ax=None,
+                     title: str = "", colorbar: bool = True):
+    """Fig. 1b: % of final irreversibility against training step, one line per tree level,
+    coloured by mean chunk size, with each level's tau50 marked on the 50% line.
+    `curves` = {level: {step: percent}}; `sizes` = {level: mean chunk bytes}."""
+    import matplotlib
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.colors import ListedColormap, LogNorm
+    if ax is None:
+        _, ax = plt.subplots(figsize=(5.6, 4.2))
+    norm = LogNorm(1, 2000)
+    cmap = ListedColormap(matplotlib.colormaps["magma"](np.linspace(.08, .88, 256)))
+    for L, ser in curves.items():
+        st = sorted(ser)
+        ax.plot([max(1, s) for s in st], [ser[s] for s in st], color=cmap(norm(sizes[L])), lw=1.3)
+    ax.axhline(50, color="0.45", ls="--", lw=.8, zorder=0)
+    taus = sorted(((tau50(ser), L) for L, ser in curves.items() if tau50(ser)), key=lambda t: sizes[t[1]])
+    ax.plot([t for t, _ in taus], [50] * len(taus), color="0.25", lw=.8, zorder=4)
+    ax.scatter([t for t, _ in taus], [50] * len(taus), s=30, marker=">", zorder=5,
+               c=[cmap(norm(sizes[L])) for _, L in taus], edgecolors="black", linewidths=.5)
+    ax.set_xscale("log"); ax.set_xlim(6, 2e5); ax.set_ylim(-10, 115)
+    ax.set_xlabel("training step")
+    ax.set_ylabel(r"irreversibility $\sigma_L$ (% of final)")
+    ax.set_title(title)
+    ax.grid(alpha=.25)
+    if colorbar:
+        cb = ax.figure.colorbar(matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax, pad=.02)
+        cb.set_label("chunk size (bytes)")
     return ax

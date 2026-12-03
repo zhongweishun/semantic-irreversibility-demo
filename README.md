@@ -26,11 +26,13 @@ plot_spectrum({"narr_17": rows}, fit="narr_17")
 ## What's here
 | file | what |
 |---|---|
-| `demo.ipynb` | Colab notebook in four parts: (1) the tree and its block reversals, (2) load a model, (3) the spectrum and power-law fit, checked against the paper's numbers, (4) the same tree under Pythia-410M at four pre-training checkpoints |
+| `demo.ipynb` | Colab notebook in five parts: (1) the tree and its block reversals, (2) load a model, (3) the spectrum and power-law fit, checked against the paper's numbers, (4) the same tree under Pythia-410M at four pre-training checkpoints, (5) acquisition curves and acquisition times $\tau_{50}$ across ten Pythia-1.4B checkpoints (Fig. 1b) |
 | `semirrev.py` | about 200 lines: frontier reversal on span trees, a Hugging Face scorer that follows the paper's Pythia protocol, the fit and the plot |
 | `data/narr_17.json` | one narrative (NarrativeQA plot summary, 4,850 bytes) with its 12-level token tree from the paper's LLM chunker (DeepSeek-V4-Flash, K = 4) |
 | `data/narr_17_paper_scores.csv` | the paper's Pythia-1.4B total surprisals for this tree at every level |
 | `data/paper_narrative_mean.csv` | the paper's narrative-corpus mean spectrum (99 texts), drawn as the reference curve |
+| `data/narr_17_paper_checkpoint_scores.csv` | the paper's Pythia-1.4B total surprisals for this tree at ten pre-training checkpoints |
+| `data/paper_narrative_acquisition.csv` | the paper's narrative-corpus acquisition curves (median over 99 texts), shown beside this text's |
 | `make_notebook.py` | regenerates `demo.ipynb` from `semirrev.py` and `data/` |
 
 ## Reproduction check
@@ -50,6 +52,23 @@ The notebook's last section scores the same tree with Pythia-410M at four checkp
 | 5 B | 0.180 | 0.553 | 0.719 | 0.817 |
 
 <br clear="right">
+
+## Acquisition curves (Fig. 1b)
+<img src="figures/acquisition_pythia14b.png" width="100%">
+
+Section 5 follows the paper's Fig. 1b. It scores the tree with Pythia-1.4B at ten checkpoints (steps 0, 2, 8, 32, 128, 512, 2,000, 8,000, 32,000 and 143,000). Each level's $\sigma_L$ is divided by its own final value, which turns every level into an S-shaped curve. The acquisition time $\tau_{50}$ is the first step at which a level reaches 50% of its final value, interpolated linearly in log(step) between neighbouring checkpoints. The left panel shows this text and the right panel the paper's narrative corpus. In both, smaller chunks reach 50% earlier. The one exception is the two largest corpus levels, which swap order. For this text, $\tau_{50}$ falls at every level as chunks get smaller:
+
+| level | chunk size | $\tau_{50}$, this text | $\tau_{50}$, paper corpus |
+|---|---|---|---|
+| 1 | 1,212 B | 5,058 | 2,623 |
+| 2 | 323 B | 1,820 | 2,925 |
+| 3 | 124 B | 1,450 | 1,476 |
+| 4 | 47 B | 796 | 832 |
+| 6 | 10 B | 525 | 404 |
+| 8 | 5.3 B | 279 | 211 |
+| 12 | 4.6 B (single tokens) | 230 | 181 |
+
+The notebook checks every value against the paper's stored checkpoint scores for this tree. On Apollo (H200, float32), the largest difference over 10 checkpoints and 12 levels was $3\times10^{-6}$ nats/byte. The ten checkpoints total 29 GB. On Colab, the notebook deletes each one after scoring it.
 
 ## Data source
 The example text is a plot summary from [NarrativeQA](https://github.com/google-deepmind/narrativeqa) (Kočiský et al., 2018). Its summaries are taken from Wikipedia, which is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
