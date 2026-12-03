@@ -63,7 +63,7 @@ Section 5 follows the paper's Fig. 1b. It scores the tree with Pythia-1.4B at te
 | 6 | 10 B | 525 |
 | 12 | 4.6 B (single tokens) | 230 |
 
-The ten Pythia-1.4B checkpoints total 29 GB. On Colab, the notebook deletes each one after scoring it. Pythia-410M (0.9 GB per checkpoint) is a faster option.
+The ten Pythia-1.4B checkpoints total 29 GB. On Colab, the notebook deletes each one after scoring it.
 
 <br clear="right">
 

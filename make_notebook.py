@@ -151,16 +151,16 @@ plot_spectrum(ckpt, colors=shades, title=f"{CKPT_MODEL.split('/')[-1]} during pr
 
 md(r"""
 ## 5. Acquisition curves (Fig. 1b)
-The paper tracks each level separately through pre-training. It scores the tree with Pythia at ten checkpoints, from step 0 to step 143,000, and divides each level's $\sigma_L$ by its own final value. Each level then traces an S-shaped curve from about 0% to 100%. The **acquisition time** $\tau_{50}$ is the step at which a level first reaches 50% of its final value, interpolated linearly in log(step) between the two checkpoints around it (triangles on the dashed line).
+The paper tracks each level separately through pre-training. It scores the tree with Pythia-1.4B at ten checkpoints, from step 0 to step 143,000, and divides each level's $\sigma_L$ by its own final value. Each level then traces an S-shaped curve from about 0% to 100%. The **acquisition time** $\tau_{50}$ is the step at which a level first reaches 50% of its final value, interpolated linearly in log(step) between the two checkpoints around it (triangles on the dashed line).
 
 The plot shows four levels: 1 (blocks of about 1,200 bytes), 3 (about 120 bytes), 6 (about 10 bytes) and 12 (single tokens). Small chunks reach 50% first, and large chunks last.
 
-This downloads ten checkpoints, one at a time, and deletes each after scoring: about 2.9 GB each for Pythia-1.4B (10–20 minutes on Colab), or 0.9 GB each for Pythia-410M.
+This downloads ten Pythia-1.4B checkpoints (about 2.9 GB each), one at a time, and deletes each after scoring. Expect 10–20 minutes on Colab.
 """)
 
 code(r"""
 import shutil, tempfile
-ACQ_MODEL = "EleutherAI/pythia-1.4b-deduped"  #@param ["EleutherAI/pythia-1.4b-deduped", "EleutherAI/pythia-410m-deduped"]
+ACQ_MODEL = "EleutherAI/pythia-1.4b-deduped"
 ACQ_STEPS = [0, 2, 8, 32, 128, 512, 2000, 8000, 32000, 143000]
 by_step = {}
 for step in ACQ_STEPS:
