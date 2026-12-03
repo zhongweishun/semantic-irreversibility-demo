@@ -122,26 +122,31 @@ if "pythia-1.4b-deduped" not in MODEL:
 """)
 
 md(r"""
-## 4. Bigger models, stronger arrow
-Score the same tree with Pythia models from 70M to 1.4B parameters. Larger models find the reversed text less likely at every chunk size. The gain is largest for big chunks, so the power law flattens as models grow: on this text the exponent goes from about −1.1 at 70M to −0.8 at 1.4B. This takes a few minutes, since each model is downloaded once.
+## 4. Watching the arrow appear during pre-training
+Pythia publishes checkpoints from throughout pre-training. Here we score the same tree with **Pythia-410M** at four of them: steps 128, 512, 2,000 and 143,000 (the final model). The whole spectrum rises with training, and the model picks up the arrow of small chunks first. At step 128 it already penalizes reversed words and phrases. Its σ for the largest chunks is still zero or negative, so those points are missing from the log-scale plot. At step 512, the largest chunks sit just above zero (0.0004–0.002), which is why that curve dips. Order between paragraph-sized chunks emerges only later.
+
+This downloads three ~0.9 GB checkpoints and takes a few minutes.
 """)
 
 code(r"""
-import gc, torch
-SIZES = ["EleutherAI/pythia-70m-deduped", "EleutherAI/pythia-160m-deduped",
-         "EleutherAI/pythia-410m-deduped", "EleutherAI/pythia-1.4b-deduped"]
-curves = {}
-for name in SIZES:
-    if name == MODEL:
-        curves[scorer.name] = rows
-        continue
-    sc = Scorer(name)
-    curves[sc.name] = spectrum(tree, sc, verbose=False)
+import gc, torch, matplotlib
+CKPT_MODEL = "EleutherAI/pythia-410m-deduped"
+STEPS = [128, 512, 2000, 143000]
+ckpt = {}
+for step in STEPS:
+    sc = Scorer(CKPT_MODEL, revision=f"step{step}")
+    ckpt[f"step {step:,}"] = spectrum(tree, sc, verbose=False)
     del sc; gc.collect()
     if torch.cuda.is_available(): torch.cuda.empty_cache()
-for k, v in curves.items():
-    print(f"{k:<26} exponent {fit_power_law(v)[0]:+.2f}")
-plot_spectrum(curves, title="Same tree, four model sizes");
+
+print("sigma_L (nats/byte) by chunk size")
+print("chunk size (B) " + "".join(f"{k:>13}" for k in ckpt))
+for L in range(1, D + 1):
+    size = ckpt[f"step {STEPS[-1]:,}"][L]["mean_block_bytes"]
+    print(f"{size:>14.1f} " + "".join(f"{v[L]['sigma']:>13.4f}" for v in ckpt.values()))
+
+shades = [matplotlib.colormaps["viridis"](x) for x in (0.85, 0.6, 0.35, 0.05)]
+plot_spectrum(ckpt, colors=shades, title=f"{CKPT_MODEL.split('/')[-1]} during pre-training");
 """)
 
 md(r"""

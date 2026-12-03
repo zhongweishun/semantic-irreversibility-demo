@@ -26,7 +26,7 @@ plot_spectrum({"narr_17": rows}, fit="narr_17")
 ## What's here
 | file | what |
 |---|---|
-| `demo.ipynb` | Colab notebook in four parts: (1) the tree and its block reversals, (2) load a model, (3) the spectrum and power-law fit, checked against the paper's numbers, (4) the same tree under Pythia models from 70M to 1.4B |
+| `demo.ipynb` | Colab notebook in four parts: (1) the tree and its block reversals, (2) load a model, (3) the spectrum and power-law fit, checked against the paper's numbers, (4) the same tree under Pythia-410M at four pre-training checkpoints |
 | `semirrev.py` | about 200 lines: frontier reversal on span trees, a Hugging Face scorer that follows the paper's Pythia protocol, the fit and the plot |
 | `data/narr_17.json` | one narrative (NarrativeQA plot summary, 4,850 bytes) with its 12-level token tree from the paper's LLM chunker (DeepSeek-V4-Flash, K = 4) |
 | `data/narr_17_paper_scores.csv` | the paper's Pythia-1.4B total surprisals for this tree at every level |
@@ -36,12 +36,20 @@ plot_spectrum({"narr_17": rows}, fit="narr_17")
 ## Reproduction check
 With `EleutherAI/pythia-1.4b-deduped` in float32 on an H200, every $\sigma_L$ matches the paper's stored value to within $3\times10^{-6}$ nats/byte. The fitted exponent is −0.80.
 
-| model | exponent (10–1000 B) |
-|---|---|
-| pythia-70m-deduped | −1.11 |
-| pythia-160m-deduped | −0.95 |
-| pythia-410m-deduped | −0.87 |
-| pythia-1.4b-deduped | −0.80 |
+## During pre-training
+<img src="figures/spectrum_checkpoints.png" width="420" align="right">
+
+The notebook's last section scores the same tree with Pythia-410M at four checkpoints. The spectrum rises with training, and small chunks acquire their arrow first. At step 128, reversed words and phrases are already penalized, but σ for the largest chunks is still at or below zero. The table gives σ_L in nats/byte:
+
+| chunk size | step 128 | step 512 | step 2,000 | step 143,000 |
+|---|---|---|---|---|
+| 1,212 B | −0.002 | 0.002 | 0.009 | 0.016 |
+| 124 B | 0.004 | 0.016 | 0.050 | 0.065 |
+| 47 B | 0.028 | 0.069 | 0.126 | 0.177 |
+| 10 B | 0.091 | 0.259 | 0.450 | 0.561 |
+| 5 B | 0.180 | 0.553 | 0.719 | 0.817 |
+
+<br clear="right">
 
 ## Data source
 The example text is a plot summary from [NarrativeQA](https://github.com/google-deepmind/narrativeqa) (Kočiský et al., 2018). Its summaries are taken from Wikipedia, which is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

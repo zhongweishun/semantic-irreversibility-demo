@@ -166,7 +166,8 @@ def fit_power_law(rows: List[Dict], lo: float = 10, hi: float = 1000) -> Tuple[f
 
 
 def plot_spectrum(curves: Dict[str, List[Dict]], fit: Optional[str] = None, ax=None,
-                  reference: Optional[List[Dict]] = None, title: str = ""):
+                  reference: Optional[List[Dict]] = None, title: str = "",
+                  colors: Optional[list] = None):
     """Log-log sigma_L vs mean block size. `curves` = {label: rows}; `fit` names the
     curve to fit a power law to; `reference` = rows with mean_block_bytes and sigma."""
     import matplotlib.pyplot as plt
@@ -176,10 +177,10 @@ def plot_spectrum(curves: Dict[str, List[Dict]], fit: Optional[str] = None, ax=N
     if reference:
         ax.plot([r["mean_block_bytes"] for r in reference], [r["sigma"] for r in reference],
                 color="0.7", lw=5, alpha=.6, zorder=0, label="paper: narrative corpus mean (99 texts)")
-    for label, rows in curves.items():
-        rr = [r for r in rows if r["L"] > 0 and r["sigma"] > 0]
+    for i, (label, rows) in enumerate(curves.items()):
+        rr = [r for r in rows if r["L"] > 0 and r["sigma"] > 0]     # log axis: sigma <= 0 not drawn
         ax.plot([r["mean_block_bytes"] for r in rr], [r["sigma"] for r in rr], "o-",
-                ms=5, lw=1.2, label=label, zorder=3)
+                ms=5, lw=1.2, label=label, zorder=3, color=colors[i] if colors else None)
     if fit:
         m, c = fit_power_law(curves[fit])
         xf = np.geomspace(10, 1000, 50)
