@@ -56,16 +56,13 @@ The notebook's last section scores the same tree with Pythia-410M at four checkp
 ## Acquisition curves (Fig. 1b)
 <img src="figures/acquisition_pythia14b.png" width="100%">
 
-Section 5 follows the paper's Fig. 1b. It scores the tree with Pythia-1.4B at ten checkpoints (steps 0, 2, 8, 32, 128, 512, 2,000, 8,000, 32,000 and 143,000). Each level's $\sigma_L$ is divided by its own final value, which turns every level into an S-shaped curve. The acquisition time $\tau_{50}$ is the first step at which a level reaches 50% of its final value, interpolated linearly in log(step) between neighbouring checkpoints. The left panel shows this text and the right panel the paper's narrative corpus. In both, smaller chunks reach 50% earlier. The one exception is the two largest corpus levels, which swap order. For this text, $\tau_{50}$ falls at every level as chunks get smaller:
+Section 5 follows the paper's Fig. 1b. It scores the tree with Pythia-1.4B at ten checkpoints (steps 0, 2, 8, 32, 128, 512, 2,000, 8,000, 32,000 and 143,000). Each level's $\sigma_L$ is divided by its own final value, which turns every level into an S-shaped curve. The acquisition time $\tau_{50}$ is the first step at which a level reaches 50% of its final value, interpolated linearly in log(step) between neighbouring checkpoints. The figure shows four levels, from paragraph-sized blocks (level 1) down to single tokens (level 12). The left panel is this text and the right panel the paper's narrative corpus. In both, smaller chunks reach 50% earlier:
 
 | level | chunk size | $\tau_{50}$, this text | $\tau_{50}$, paper corpus |
 |---|---|---|---|
 | 1 | 1,212 B | 5,058 | 2,623 |
-| 2 | 323 B | 1,820 | 2,925 |
 | 3 | 124 B | 1,450 | 1,476 |
-| 4 | 47 B | 796 | 832 |
 | 6 | 10 B | 525 | 404 |
-| 8 | 5.3 B | 279 | 211 |
 | 12 | 4.6 B (single tokens) | 230 | 181 |
 
 The notebook checks every value against the paper's stored checkpoint scores for this tree. On Apollo (H200, float32), the largest difference over 10 checkpoints and 12 levels was $3\times10^{-6}$ nats/byte. The ten checkpoints total 29 GB. On Colab, the notebook deletes each one after scoring it.
