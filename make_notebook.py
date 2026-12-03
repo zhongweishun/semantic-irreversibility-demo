@@ -153,7 +153,7 @@ md(r"""
 ## 5. Acquisition curves (Fig. 1b)
 The paper tracks each level separately through pre-training. It scores the tree with Pythia-1.4B at ten checkpoints, from step 0 to step 143,000, and divides each level's $\sigma_L$ by its own final value. Each level then traces an S-shaped curve from about 0% to 100%. The **acquisition time** $\tau_{50}$ is the step at which a level first reaches 50% of its final value, interpolated linearly in log(step) between the two checkpoints around it.
 
-Small chunks reach 50% first, and large chunks last. This text follows the same order as the paper's 99-text corpus. One text is noisier than the corpus median, especially for the few largest chunks.
+The plots show four levels: 1 (blocks of about 1,200 bytes), 3 (about 120 bytes), 6 (about 10 bytes) and 12 (single tokens). Small chunks reach 50% first, and large chunks last. This text follows the same order as the paper's 99-text corpus. One text is noisier than the corpus median, especially for the few largest chunks.
 
 This downloads ten 2.9 GB checkpoints, one at a time, and deletes each after scoring. Expect 10–20 minutes on Colab. Choose `pythia-410m-deduped` for a faster run (about 0.9 GB per checkpoint); then the comparison with the paper's numbers no longer applies.
 """)
@@ -185,13 +185,14 @@ for r in csv.DictReader(open("data/paper_narrative_acquisition.csv")):
     paper_acq.setdefault(L, {})[int(r["step"])] = float(r["percent_of_final"])
     paper_size[L] = float(r["pooled_mean_block_bytes"])
 
+SHOW = [1, 3, 6, 12]     # levels to draw; any of 1..12
 fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.2), sharey=True)
-plot_acquisition(acq, sizes, ax=a1, title=f"this text, {ACQ_MODEL.split('/')[-1]}", colorbar=False)
-plot_acquisition(paper_acq, paper_size, ax=a2, title="paper: narrative corpus (99 texts)")
+plot_acquisition(acq, sizes, ax=a1, title=f"this text, {ACQ_MODEL.split('/')[-1]}", colorbar=False, levels=SHOW)
+plot_acquisition(paper_acq, paper_size, ax=a2, title="paper: narrative corpus (99 texts)", levels=SHOW)
 plt.show()
 
 print(" L   chunk size (B)   tau50, this text   tau50, paper corpus")
-for L in acq:
+for L in SHOW:
     t, p = tau50(acq[L]), tau50(paper_acq[L])
     print(f"{L:>2}   {sizes[L]:>14.1f}   {t if t is None else round(t):>16}   {round(p):>19}")
 """)

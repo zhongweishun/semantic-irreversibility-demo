@@ -227,21 +227,25 @@ def tau50(series: Dict[int, float]) -> Optional[float]:
 
 
 def plot_acquisition(curves: Dict[int, Dict[int, float]], sizes: Dict[int, float], ax=None,
-                     title: str = "", colorbar: bool = True):
+                     title: str = "", colorbar: bool = True, levels: Optional[Sequence[int]] = None):
     """Fig. 1b: % of final irreversibility against training step, one line per tree level,
     coloured by mean chunk size, with each level's tau50 marked on the 50% line.
-    `curves` = {level: {step: percent}}; `sizes` = {level: mean chunk bytes}."""
+    `curves` = {level: {step: percent}}; `sizes` = {level: mean chunk bytes};
+    `levels` = which levels to draw (default: all)."""
     import matplotlib
     import matplotlib.pyplot as plt
     import numpy as np
     from matplotlib.colors import ListedColormap, LogNorm
     if ax is None:
         _, ax = plt.subplots(figsize=(5.6, 4.2))
+    if levels is not None:
+        curves = {L: curves[L] for L in levels}
     norm = LogNorm(1, 2000)
     cmap = ListedColormap(matplotlib.colormaps["magma"](np.linspace(.08, .88, 256)))
     for L, ser in curves.items():
         st = sorted(ser)
-        ax.plot([max(1, s) for s in st], [ser[s] for s in st], color=cmap(norm(sizes[L])), lw=1.3)
+        ax.plot([max(1, s) for s in st], [ser[s] for s in st], color=cmap(norm(sizes[L])), lw=1.6,
+                label=f"L = {L}: {sizes[L]:,.0f} B" if sizes[L] >= 10 else f"L = {L}: {sizes[L]:.1f} B")
     ax.axhline(50, color="0.45", ls="--", lw=.8, zorder=0)
     taus = sorted(((tau50(ser), L) for L, ser in curves.items() if tau50(ser)), key=lambda t: sizes[t[1]])
     ax.plot([t for t, _ in taus], [50] * len(taus), color="0.25", lw=.8, zorder=4)
@@ -252,6 +256,7 @@ def plot_acquisition(curves: Dict[int, Dict[int, float]], sizes: Dict[int, float
     ax.set_ylabel(r"irreversibility $\sigma_L$ (% of final)")
     ax.set_title(title)
     ax.grid(alpha=.25)
+    ax.legend(frameon=False, fontsize=8, loc="upper left", title="level: chunk size", title_fontsize=8)
     if colorbar:
         cb = ax.figure.colorbar(matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax, pad=.02)
         cb.set_label("chunk size (bytes)")
