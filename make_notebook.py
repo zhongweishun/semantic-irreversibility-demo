@@ -47,7 +47,7 @@ Plotting $\sigma_L$ against the mean chunk size at each level gives a power law:
 code("#@title Library code (same as `semirrev.py`; double-click to view)\n" + LIB + "\nprint('library ready')",
      hide=True)
 
-code("#@title Example data: one narrative semantic tree + the paper's numbers\n"
+code("#@title Example data: one narrative semantic tree + the paper's corpus average\n"
      "import base64, gzip, os\n"
      f"_DATA = {json.dumps(DATA, indent=0)}\n"
      "os.makedirs('data', exist_ok=True)\n"
