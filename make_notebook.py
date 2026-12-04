@@ -31,6 +31,8 @@ md(r"""
 
 Companion to *Seeing the arrow of time in natural language* (Junang Li and Weishun Zhong). Code: [github.com/zhongweishun/semantic-irreversibility-demo](https://github.com/zhongweishun/semantic-irreversibility-demo).
 
+**This is a toy example on a single text.** It lets you explore the core idea of the paper: reverse the order of a text's semantic chunks, at every scale, and measure how much less likely a language model finds the result. The paper's results average over many texts and corpora.
+
 The text in this notebook is a narrative from the paper's corpus. It comes with a **semantic tree**: an LLM recursively cut the text into at most $K=4$ coherent chunks, then cut each chunk again, down to single tokens. Level $L$ of the tree splits the text into blocks. The frontier reversal $R_L$ puts those blocks in reverse order and leaves each block's inside intact. The **semantic irreversibility** at that level is
 
 $$\sigma_L(y) \;=\; \frac{1}{B(y)}\,\log\frac{P_\theta(y\mid h)}{P_\theta(R_L\,y\mid h)}\qquad\text{(nats per byte)}$$
@@ -76,11 +78,11 @@ show_level(tree, LEVEL, width=700)
 
 md(r"""
 ## 2. Load a model
-The paper uses Pythia-1.4B (deduped, final checkpoint). It needs about 6 GB of memory, which fits on the free T4 GPU. Smaller models also work. Choose one from the list or type any Hugging Face causal LM.
+The paper uses Pythia-1.4B (deduped, final checkpoint). It needs about 6 GB of memory, which fits on the free T4 GPU. Pythia-2.8B also fits, or you can type any Hugging Face causal LM.
 """)
 
 code(r"""
-MODEL = "EleutherAI/pythia-1.4b-deduped"  #@param ["EleutherAI/pythia-1.4b-deduped", "EleutherAI/pythia-410m-deduped", "EleutherAI/pythia-160m-deduped", "EleutherAI/pythia-2.8b-deduped", "gpt2-medium"] {allow-input: true}
+MODEL = "EleutherAI/pythia-1.4b-deduped"  #@param ["EleutherAI/pythia-1.4b-deduped", "EleutherAI/pythia-2.8b-deduped"] {allow-input: true}
 scorer = Scorer(MODEL)
 print("loaded", scorer.name, "on", scorer.device, "| context", scorer.context)
 """)
@@ -99,7 +101,7 @@ import csv
 ref = [dict(mean_block_bytes=float(r["pooled_mean_block_bytes"]), sigma=float(r["sigma_mean_nats_per_byte"]))
        for r in csv.DictReader(open("data/paper_narrative_mean.csv"))]
 slope, _ = fit_power_law(rows)
-print(f"power-law exponent over 10–1000 bytes: {slope:.2f}   (paper, Fig. 1a: about -0.8)")
+print(f"power-law exponent over 10–1000 bytes: {slope:.2f}")
 plot_spectrum({f"this text, {scorer.name}": rows}, fit=f"this text, {scorer.name}", reference=ref,
               title="Irreversibility spectrum");
 """)
@@ -107,18 +109,6 @@ plot_spectrum({f"this text, {scorer.name}": rows}, fit=f"this text, {scorer.name
 md(r"""
 Reversing large blocks costs little, and reversing small blocks costs a lot. In between, $\sigma_L$ follows a straight line on log–log axes. At the token end it saturates around 0.8 nats/byte: once the blocks are single tokens, nothing finer remains to reverse. The grey band is the paper's mean over all 99 narrative texts. This one text follows it closely.
 
-**Check against the paper.** If you picked Pythia-1.4B, the numbers below should match the paper's stored scores for this tree to about $10^{-4}$. GPU arithmetic causes tiny differences.
-""")
-
-code(r"""
-paper = {int(r["level"]): float(r["total_surprisal_nats"]) for r in csv.DictReader(open("data/narr_17_paper_scores.csv"))}
-B = len(tree["original_text"].encode())
-print(" L   sigma (this run)   sigma (paper)    diff")
-for r in rows[1:]:
-    p = (paper[r["L"]] - paper[0]) / B
-    print(f"{r['L']:>2}   {r['sigma']:>14.5f}   {p:>13.5f}   {r['sigma'] - p:+.1e}")
-if "pythia-1.4b-deduped" not in MODEL:
-    print("\n(the paper's numbers are for pythia-1.4b-deduped; other models will differ)")
 """)
 
 md(r"""

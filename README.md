@@ -6,6 +6,8 @@
 
 This is a minimal companion to *Seeing the arrow of time in natural language* by Junang Li and Weishun Zhong. It recomputes the power-law irreversibility spectrum (Fig. 1a) for one narrative text and its LLM-built semantic tree, using a Hugging Face language model.
 
+**This is a toy example on a single text.** It lets you explore the core idea of the paper: reverse the order of a text's semantic chunks, at every scale, and measure how much less likely a language model finds the result. The paper's results average over many texts and corpora.
+
 $$\sigma_L(y) = \frac{1}{B(y)}\log\frac{P_\theta(y\mid h)}{P_\theta(R_L\,y\mid h)}\qquad\text{(nats per byte)}$$
 
 Here $R_L$ reverses the order of the level-$L$ blocks of the tree and leaves each block's interior intact. Plotted against mean block size, $\sigma_L \propto \text{size}^{-0.8}$ between 10 and 1000 bytes.
@@ -26,15 +28,11 @@ plot_spectrum({"narr_17": rows}, fit="narr_17")
 ## What's here
 | file | what |
 |---|---|
-| `demo.ipynb` | Colab notebook in five parts: (1) the tree and its block reversals, (2) load a model, (3) the spectrum and power-law fit, checked against the paper's numbers, (4) the same tree under Pythia-1.4B at four pre-training checkpoints, (5) acquisition curves and acquisition times $\tau_{50}$ across ten Pythia-1.4B checkpoints (Fig. 1b) |
+| `demo.ipynb` | Colab notebook in five parts: (1) the tree and its block reversals, (2) load a model, (3) the spectrum and power-law fit, (4) the same tree under Pythia-1.4B at four pre-training checkpoints, (5) acquisition curves and acquisition times $\tau_{50}$ across ten Pythia-1.4B checkpoints (Fig. 1b) |
 | `semirrev.py` | about 200 lines: frontier reversal on span trees, a Hugging Face scorer that follows the paper's Pythia protocol, the fit and the plot |
 | `data/narr_17.json` | one narrative (NarrativeQA plot summary, 4,850 bytes) with its 12-level token tree from the paper's LLM chunker (DeepSeek-V4-Flash, K = 4) |
-| `data/narr_17_paper_scores.csv` | the paper's Pythia-1.4B total surprisals for this tree at every level |
 | `data/paper_narrative_mean.csv` | the paper's narrative-corpus mean spectrum (99 texts), drawn as the reference curve |
 | `make_notebook.py` | regenerates `demo.ipynb` from `semirrev.py` and `data/` |
-
-## Reproduction check
-With `EleutherAI/pythia-1.4b-deduped` in float32 on an H200, every $\sigma_L$ matches the paper's stored value to within $3\times10^{-6}$ nats/byte. The fitted exponent is −0.80.
 
 ## During pre-training
 <img src="figures/spectrum_checkpoints.png" width="420" align="right">
