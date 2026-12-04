@@ -4,7 +4,7 @@
 
 <img src="figures/spectrum_pythia14b.png" width="420" align="right">
 
-This is a minimal companion to *Seeing the arrow of time in natural language* by Junang Li and Weishun Zhong. It recomputes the power-law irreversibility spectrum (Fig. 1a) for one narrative text and its LLM-built semantic tree, using a Hugging Face language model.
+This is a minimal companion to [*Semantic irreversibility: how language models learn the arrow of time from syntax to reasoning*](https://arxiv.org/abs/2612.05007) by Junang Li and Weishun Zhong. It recomputes the power-law irreversibility spectrum (Fig. 1a) for one narrative text and its LLM-built semantic tree, using a Hugging Face language model.
 
 **This is a toy example on a single text.** It lets you explore the core idea of the paper: reverse the order of a text's semantic chunks, at every scale, and measure how much less likely a language model finds the result. The paper's results average over many texts and corpora.
 
@@ -64,6 +64,21 @@ Section 5 follows the paper's Fig. 1b. It scores the tree with Pythia-1.4B at te
 The ten Pythia-1.4B checkpoints total 29 GB. On Colab, the notebook deletes each one after scoring it.
 
 <br clear="right">
+
+## Citation
+If you use this code, please cite the paper:
+
+```bibtex
+@misc{li2026semanticirreversibilitylanguagemodels,
+      title={Semantic irreversibility: how language models learn the arrow of time from syntax to reasoning},
+      author={Junang Li and Weishun Zhong},
+      year={2026},
+      eprint={2612.05007},
+      archivePrefix={arXiv},
+      primaryClass={cs.CL},
+      url={https://arxiv.org/abs/2612.05007},
+}
+```
 
 ## Data source
 The example text is a plot summary from [NarrativeQA](https://github.com/google-deepmind/narrativeqa) (Kočiský et al., 2018). Its summaries are taken from Wikipedia, which is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

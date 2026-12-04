@@ -29,7 +29,7 @@ md(r"""
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/zhongweishun/semantic-irreversibility-demo/blob/main/demo.ipynb)
 
-Companion to *Seeing the arrow of time in natural language* (Junang Li and Weishun Zhong). Code: [github.com/zhongweishun/semantic-irreversibility-demo](https://github.com/zhongweishun/semantic-irreversibility-demo).
+Companion to [*Semantic irreversibility: how language models learn the arrow of time from syntax to reasoning*](https://arxiv.org/abs/2612.05007) (Junang Li and Weishun Zhong). Code: [github.com/zhongweishun/semantic-irreversibility-demo](https://github.com/zhongweishun/semantic-irreversibility-demo).
 
 **This is a toy example on a single text.** It lets you explore the core idea of the paper: reverse the order of a text's semantic chunks, at every scale, and measure how much less likely a language model finds the result. The paper's results average over many texts and corpora.
 
