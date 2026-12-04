@@ -74,16 +74,22 @@ def block_bytes(tree: dict, L: int) -> List[int]:
     return [len("".join(toks[a:b]).encode("utf-8")) for a, b in frontier(tree["span_tree"], L)]
 
 
-def show_level(tree: dict, L: int, width: int = 900) -> None:
-    """Print the level-L blocks separated by ' ‖ ' and the start of R_L y."""
+def _wrap(s: str, line: int) -> str:
+    import textwrap
+    return "\n".join(textwrap.fill(p, line) if p.strip() else "" for p in s.split("\n"))
+
+
+def show_level(tree: dict, L: int, width: int = 900, line: int = 100) -> None:
+    """Print the level-L blocks separated by ' ‖ ' and the start of R_L y,
+    wrapped to `line` characters."""
     toks = tree["tokens"]
     blocks = ["".join(toks[a:b]).strip() for a, b in frontier(tree["span_tree"], L)]
     sizes = block_bytes(tree, L)
     print(f"── L = {L}:  {len(blocks)} blocks, mean {sum(sizes) / len(sizes):.0f} bytes")
     s = " ‖ ".join(blocks)
-    print(s[:width] + (" …" if len(s) > width else ""))
+    print(_wrap(s[:width] + (" …" if len(s) > width else ""), line))
     r = level_text(tree, L)
-    print("\nR_L y  →  " + r[:width // 2] + (" …" if len(r) > width // 2 else "") + "\n")
+    print("\n" + _wrap("R_L y  →  " + r[:width // 2] + (" …" if len(r) > width // 2 else ""), line) + "\n")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
